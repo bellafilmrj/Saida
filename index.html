@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Gerador de Saída de Serviço</title>
+
+<style>
+body{
+  margin:0;
+  padding:20px;
+  font-family: Arial, sans-serif;
+  background:#0f172a;
+}
+.container{
+  max-width:900px;
+  margin:auto;
+  background:#ffffff;
+  border-radius:12px;
+  padding:20px;
+}
+h2{margin-top:0;}
+textarea{
+  width:100%;
+  height:340px;
+  padding:12px;
+  font-size:14px;
+}
+button{
+  padding:10px 16px;
+  margin:6px 6px 0 0;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:14px;
+}
+.btn-primary{background:#2563eb;color:#fff;}
+.btn-danger{background:#dc2626;color:#fff;}
+.btn-gray{background:#475569;color:#fff;}
+
+.resultado{
+  margin-top:20px;
+  padding:22px;
+  background:#f1f5f9;
+  border-left:6px solid #2563eb;
+  border-radius:10px;
+  white-space:pre-wrap;
+  font-size:16px;
+  max-width:620px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h2>Gerador de Saída de Serviço</h2>
+
+<textarea id="texto" placeholder="Cole aqui o texto completo..."></textarea>
+
+<div>
+  <button class="btn-primary" onclick="gerar()">Gerar Saída</button>
+  <button class="btn-danger" onclick="limpar()">Limpar</button>
+</div>
+
+<div id="resumo" class="resultado"></div>
+
+<div style="margin-top:10px">
+  <button class="btn-gray" onclick="copiar()">📋 Copiar resumo</button>
+  <button class="btn-gray" onclick="baixar()">🖼️ Baixar imagem</button>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<script>
+// ========= UTIL =========
+function campo(regex, txt){
+  const m = txt.match(regex);
+  return m ? m[1].trim() : "";
+}
+
+// ========= DATA (1º horário) =========
+function dataServico(txt){
+  const r = txt.match(
+    /(Segunda|Terça|Quarta|Quinta|Sexta|Sábado|Domingo)-feira,\s*\d{1,2}\s*de\s*[a-zçãé]+⋅\d{2}:\d{2}/i
+  );
+  return r ? r[0] : "";
+}
+
+// ========= GERAR =========
+function gerar(){
+  const t = document.getElementById("texto").value;
+
+  const data = dataServico(t);
+
+  const bloco = t.split(/Informações do Serviço|Informações Serviço|----- Informações Serviço -----/i)[1] || "";
+
+  const isAuto = /Veiculo\s*=/i.test(bloco);
+
+  const quem = campo(/Quem Procurar\s*=\s*([^\n\r]*)/i, bloco);
+  const endereco = campo(/Endere[cç]o\s*=\s*([^\n\r]*)/i, bloco);
+  const complemento = campo(/Complemento do endere[cç]o\s*=\s*([^\n\r]*)/i, bloco);
+
+  let pagamento = "";
+  if(/Forma de Pagamento\s*>>.*PIX/i.test(bloco)) pagamento = "PIX";
+  if(/Forma de Pagamento\s*>>.*DINHEIRO/i.test(bloco)) pagamento = "DINHEIRO";
+  if(/Forma de Pagamento\s*>>.*CART[AÃ]O/i.test(bloco)) pagamento = "CARTÃO";
+
+  let out = "";
+  out += `📅 Data: ${data}\n`;
+  out += `📍 Endereço = ${endereco}\n`;
+  out += `Complemento do endereço = ${complemento}\n`;
+  out += `🙋‍♂️ Quem procurar: ${quem}\n\n`;
+
+  if(isAuto){
+    out += `Veiculo = ${campo(/Veiculo\s*=\s*([^\n\r]*)/i, bloco)}\n`;
+    out += `Para-brisa = ${campo(/Para-brisa\s*=\s*([^\n\r]*)/i, bloco)}\n`;
+    out += `Portas = ${campo(/Portas\s*=\s*([^\n\r]*)/i, bloco)}\n`;
+    out += `Traseira = ${campo(/Traseira\s*=\s*([^\n\r]*)/i, bloco)}\n\n`;
+
+    if(pagamento === "CARTÃO"){
+      const v = campo(/Cart[aã]o.*R\$\s*([\d.,]+)/i, bloco);
+      out += `Forma de Pagamento >> CARTÃO\n💳 Cartão (até 10x): R$ ${v}\n`;
+    } else {
+      out += `Forma de Pagamento >> ${pagamento}\n`;
+    }
+
+  } else {
+    out += `🎞️ Película: ${campo(/🎞️\s*Pel[ií]cula:\s*([^\n\r]*)/i, bloco)}\n\n`;
+    out += `📐 Medidas:\n`;
+
+    const meds = bloco.match(/\d+[\.,]\d+\s*x\s*\d+[\.,]\d+\s*x\s*\d+/g);
+    if(meds){
+      meds.forEach(m => out += m.replace(/\./g,",") + "\n");
+    }
+
+    out += `\nForma de Pagamento >> ${pagamento}\n`;
+  }
+
+  document.getElementById("resumo").innerText = out.trim();
+}
+
+// ========= AÇÕES =========
+function copiar(){
+  navigator.clipboard.writeText(document.getElementById("resumo").innerText);
+}
+function baixar(){
+  html2canvas(document.getElementById("resumo"),{
+    scale:2,
+    backgroundColor:"#f1f5f9"
+  }).then(c=>{
+    const a=document.createElement("a");
+    a.href=c.toDataURL();
+    a.download="saida-servico.png";
+    a.click();
+  });
+}
+function limpar(){
+  document.getElementById("texto").value="";
+  document.getElementById("resumo").innerText="";
+}
+</script>
+</body>
+</html>
